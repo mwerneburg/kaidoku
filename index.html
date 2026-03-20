@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kaidoku - by Michael Werneburg, 1993-2026</title>
+<style>
+* {margin:0;padding:0;box-sizing:border-box;}
+body {
+    background:#022d36;color:#e0e0e0;font-family:"gill sans","gill sans mt",sans-serif;
+    display:flex;justify-content:center;min-height:100vh;padding:20px;
+    }
+#game {max-width:660px;width:100%;}
+#header {text-align:center;margin-bottom:12px;}
+/* #header h1 {font-size:28px;color:#e8d8b8;text-shadow:2px 2px 4px rgba(0,0,0,0.5);letter-spacing:4px;}*/
+#header h1 {font-weight:400;padding:0.5rem;font-family:"gill sans","gill sans mt",sans-serif;font-size:28px;color:#c0ffee;text-shadow:2px 2px 4px rgba(0,0,0,0.5);letter-spacing:4px;border-top:double 3px #c0ffee;border-bottom:double 3px #c0ffee;margin-bottom:1rem}
+#header .sub {font-size:13pt;color:#8888aa;margin-top:3px;}
+#main-area {display:flex;gap:12px;}
+#palette {
+    display:flex;flex-direction:column;gap:10px;padding:12px 8px;
+    background:linear-gradient(180deg, #3a3a5e, #2a2a4e);
+    border-radius:8px;border:2px solid #5a5a7e;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.1), 0 4px 8px rgba(0,0,0,0.3);
+    }
+.pal-peg {
+    width:44px;height:44px;border-radius:50%;cursor:pointer;
+    box-shadow:2px 2px 4px rgba(0,0,0,0.5);
+    transition:transform 0.12s, box-shadow 0.12s;
+    }
+.pal-peg:hover {transform:scale(1.12);box-shadow:0 0 10px rgba(255,255,255,0.3);}
+#board {
+    flex:1;
+    background:
+        repeating-linear-gradient(0deg, transparent, transparent 49px, rgba(0,0,0,0.04) 49px, rgba(0,0,0,0.04) 50px),
+        repeating-linear-gradient(90deg, transparent, transparent 49px, rgba(0,0,0,0.04) 49px, rgba(0,0,0,0.04) 50px),
+        linear-gradient(180deg, #6b6250, #5a5245);
+    border-radius:8px;border:2px solid #7d7568;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.15), 0 4px 8px rgba(0,0,0,0.3);
+    padding:12px;display:flex;flex-direction:column;gap:6px;
+    }
+#rows {display:flex;flex-direction:column;gap:8px;}
+.brow {display:flex;align-items:center;gap:15px 5px;}
+.brow.active-row {background:rgba(255,200,100,0.04);border-radius:6px;margin:0 -4px;padding:0 4px;box-shadow:inset 3px 0 0 rgba(255,200,100,0.65);}
+.rlabel {
+    width:22px;text-align:center;
+    font-size:11px;color:#7a6a58;flex-shrink:0;
+    }
+.pegs {display:flex;gap:5px;}
+.pips {display:grid;grid-template-columns:repeat(2,14px);gap:4px;margin-left:8px;align-content:center;}
+.peg {
+    width:38px;height:38px;border-radius:50%;
+    background:radial-gradient(circle at 55% 55%, #3a2e24, #2a2018 40%, #1e1812);
+    box-shadow:inset 2px 2px 4px rgba(0,0,0,0.7), inset -0.5px -0.5px 1px rgba(255,255,255,0.04);
+    }
+.peg.filled {box-shadow:2px 2px 4px rgba(0,0,0,0.5);}
+.peg-sym, .pal-sym {
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    font-size:16px;line-height:1;color:rgba(0,0,0,0.45);
+    pointer-events:none;text-shadow:0 0 2px rgba(255,255,255,0.3);
+    }
+.pal-sym {font-size:18px;}
+.peg, .pal-peg {position:relative;}
+.peg.cur {
+    box-shadow:0 0 8px rgba(255,200,100,0.5), inset 1px 1px 3px rgba(0,0,0,0.6);
+    animation:pulse 1.4s ease-in-out infinite;
+    }
+@keyframes pulse {
+    0%,100% {box-shadow:0 0 5px rgba(255,200,100,0.3), inset 1px 1px 3px rgba(0,0,0,0.6);}
+    50% {box-shadow:0 0 14px rgba(255,200,100,0.7), inset 1px 1px 3px rgba(0,0,0,0.6);}
+    }
+@keyframes pop {
+    0%   {transform:scale(1);}
+    40%  {transform:scale(1.22);}
+    100% {transform:scale(1);}
+    }
+.peg.pop {animation:pop 0.14s ease-out;}
+@keyframes pipin {
+    0%   {transform:scale(0);opacity:0;}
+    60%  {transform:scale(1.3);opacity:1;}
+    100% {transform:scale(1);opacity:1;}
+    }
+.pip.pipin {animation:pipin 0.22s ease-out both;}
+.pip {
+    width:14px;height:14px;border-radius:50%;
+    background:radial-gradient(circle at 40% 40%, #1c1810, #2e2820 40%, #3d3628);
+    box-shadow:inset 2px 2px 3px rgba(0,0,0,0.7), inset -0.5px -0.5px 1px rgba(255,255,255,0.08);
+    }
+.pip.exact {
+    background:radial-gradient(circle at 30% 30%, #99bbff, #4466dd 45%, #2244bb);
+    box-shadow:1px 1px 2px rgba(0,0,0,0.4);
+    }
+.pip.color {
+    background:radial-gradient(circle at 30% 30%, #ffffff, #dddddd 45%, #bbbbbb);
+    box-shadow:1px 1px 2px rgba(0,0,0,0.4);
+    }
+#answer-row {border-top:2px solid #7d7568;padding-top:10px;margin-top:4px;}
+.ans-peg {
+    width:38px;height:38px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:20px;font-weight:bold;color:#9a8a7a;
+    background:radial-gradient(circle at 45% 45%, #4a3e32, #5c5044 35%, #6b6250 60%, #7a7060);
+    box-shadow:inset 2px 2px 4px rgba(0,0,0,0.55), inset -1px -1px 2px rgba(255,255,255,0.07);
+    }
+.ans-peg.revealed {color:transparent;}
+#bar {
+    display:flex;align-items:center;justify-content:space-between;
+    margin-top:12px;padding:8px 12px;
+    background:linear-gradient(180deg, #3a3a5e, #2a2a4e);
+    border-radius:8px;border:2px solid #5a5a7e;
+    box-shadow:0 4px 8px rgba(0,0,0,0.3);gap:8px;flex-wrap:wrap;
+    }
+.btn {
+    padding:7px 14px;font-family:"gill sans","gill sans mt",sans-serif;font-size:13px;
+    border:none;border-radius:4px;cursor:pointer;
+    background:linear-gradient(180deg, #6a6a8e, #4a4a6e);color:#e8d8b8;
+    box-shadow:1px 1px 3px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.2);
+    transition:all 0.1s;
+    }
+.btn:hover {background:linear-gradient(180deg, #7a7a9e, #5a5a7e);}
+.btn:active {box-shadow:inset 1px 1px 3px rgba(0,0,0,0.5);transform:translateY(1px);}
+.btn.hid {display:none;}
+#msg {font-size:15px;font-style:italic;color:#e8d8b8;text-align:center;flex:1;min-width:80px;}
+.overlay {
+    display:none;position:fixed;top:0;left:0;right:0;bottom:0;
+    background:rgba(0,0,0,0.7);z-index:100;justify-content:center;align-items:center;
+    }
+.overlay.on {display:flex;}
+.dialog {
+    background:linear-gradient(180deg, #5a5a7e, #3a3a5e);
+    border:3px solid #8a8aae;border-radius:12px;padding:25px;
+    min-width:280px;box-shadow:0 8px 24px rgba(0,0,0,0.5);
+    }
+.dialog h2 {text-align:center;margin-bottom:18px;color:#e8d8b8;}
+.srow {display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.slbl {font-size:14px;color:#c0c0d0;}
+.sctl {display:flex;align-items:center;gap:8px;}
+.sval {min-width:35px;text-align:center;font-weight:bold;color:#e8d8b8;font-size:16px;}
+.sbtn {
+    width:30px;height:30px;border:none;border-radius:4px;cursor:pointer;
+    font-size:16px;font-weight:bold;
+    background:linear-gradient(180deg, #6a6a8e, #4a4a6e);color:#e8d8b8;
+    box-shadow:1px 1px 2px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+.sbtn:active {box-shadow:inset 1px 1px 2px rgba(0,0,0,0.4);}
+.stline {display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.1);font-size:13px;}
+.stline:last-child {border:none;}
+#how {
+    margin-top:12px;font-size:13pt;color:#777;text-align:center;line-height:1.6;
+    }
+@media (max-width:520px) {
+    #main-area {flex-direction:column;}
+    #palette {flex-direction:row;flex-wrap:wrap;justify-content:center;}
+    .pal-peg {width:38px;height:38px;}
+    .peg, .ans-peg {width:32px;height:32px;}
+    .ans-peg {font-size:16px;}
+    .pip {width:12px;height:12px;}
+    }
+</style>
+</head>
+<body>
+<div id="game">
+    <div id="header">
+        <h1 id="title-h1">k a i d o k u</h1>
+        <div class="sub" id="subtitle">by michael werneburg 1993, 2026</div>
+    </div>
+    <div id="main-area">
+        <div id="palette"></div>
+        <div id="board">
+            <div id="rows"></div>
+            <div id="answer-row" class="brow"></div>
+        </div>
+    </div>
+    <div id="bar">
+        <button class="btn" id="bquit" onclick="doQuit()">Quit</button>
+        <button class="btn" id="bundo" onclick="doUndo()">Undo</button>
+        <button class="btn" id="bsetup" onclick="openSetup()">Setup</button>
+        <span id="msg">Guess the sequence of hidden marbles by choosing from the set at left.</span>
+        <button class="btn hid" id="bagain" onclick="newGame()">Again</button>
+        <button class="btn hid" id="benough" onclick="openStats()">Enough</button>
+    </div>
+    <div id="how"></div>
+</div>
+
+<div class="overlay" id="ov-setup">
+    <div class="dialog">
+        <h2 id="setup-title">Setup</h2>
+        <div class="srow">
+            <span class="slbl" id="lbl-easy">Easy clues?</span>
+            <div class="sctl">
+                <button class="sbtn" onclick="togEasy()">&#x21C4;</button>
+                <span class="sval" id="d-easy">NO</span>
+            </div>
+        </div>
+        <div class="srow">
+            <span class="slbl" id="lbl-attempts">Attempts</span>
+            <div class="sctl">
+                <button class="sbtn" onclick="chGuess(-1)">&minus;</button>
+                <span class="sval" id="d-guess">6</span>
+                <button class="sbtn" onclick="chGuess(1)">+</button>
+            </div>
+        </div>
+        <div class="srow">
+            <span class="slbl" id="lbl-pegs">Pegs</span>
+            <div class="sctl">
+                <button class="sbtn" onclick="chPegs(-1)">&minus;</button>
+                <span class="sval" id="d-pegs">4</span>
+                <button class="sbtn" onclick="chPegs(1)">+</button>
+            </div>
+        </div>
+        <div class="srow">
+            <span class="slbl" id="lbl-sound">Sound</span>
+            <div class="sctl">
+                <button class="sbtn" onclick="togSound()">&#x21C4;</button>
+                <span class="sval" id="d-snd">ON</span>
+            </div>
+        </div>
+        <div class="srow">
+            <span class="slbl" id="lbl-cb">Symbols (color-blind)</span>
+            <div class="sctl">
+                <button class="sbtn" onclick="togCB()">&#x21C4;</button>
+                <span class="sval" id="d-cb">OFF</span>
+            </div>
+        </div>
+        <div style="text-align:center;margin-top:18px;">
+            <button class="btn" id="setup-done" onclick="closeSetup()" style="padding:10px 40px;">Done</button>
+        </div>
+    </div>
+</div>
+
+<div class="overlay" id="ov-stats">
+    <div class="dialog" style="min-width:300px;">
+        <h2 id="stats-title">Statistics</h2>
+        <div id="st-body"></div>
+        <div style="text-align:center;margin-top:15px;">
+            <button class="btn" id="stats-close" onclick="closeStats()" style="padding:10px 40px;">Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ---- i18n ---- */
+const JA = navigator.language.startsWith('ja');
+const KANJI = ['','一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五'];
+const T = JA ? {
+    title:'コードブレーカー', sub:'マイケル・ヴェーネバーグ作　1993・2026',
+    how_exact:'＝色も位置も正解', how_color:'＝色は正解・位置は不正解',
+    msg_start:'左の玉の色から隠れた配列を推測せよ。',
+    msg_win:'正解！', msg_quit:'またね！', msg_lose:'残念！',
+    btn_quit:'諦める', btn_undo:'戻す', btn_setup:'設定',
+    btn_again:'もう一度', btn_enough:'終了',
+    btn_done:'完了', btn_close:'閉じる',
+    setup_title:'設定', lbl_easy:'簡単なヒント？', lbl_attempts:'試行回数',
+    lbl_pegs:'玉の数', lbl_sound:'音', lbl_cb:'記号（色覚補助）',
+    yes:'はい', no:'いいえ', on:'オン', off:'オフ',
+    stats_title:'統計', stat_played:'対局数', stat_wins:'勝ち', stat_losses:'負け',
+    stat_quits:'中断', stat_streak:'現在の連勝', stat_best:'最高連勝',
+    stat_avg:'平均手数（勝ち）',
+    clr:{1:'緑', 2:'桜', 3:'青', 4:'紫', 5:'杉', 6:'バニラ'},
+} : {
+    title:'k a i d o k u', sub:'by michael werneburg 1993, 2026',
+    how_exact:'= right color, right place', how_color:'= right color, wrong place',
+    msg_start:'Guess the sequence of hidden marbles by choosing from the set at left.',
+    msg_win:'YOU WIN!', msg_quit:'QUITTER!', msg_lose:'GOTCHA',
+    btn_quit:'Quit', btn_undo:'Undo', btn_setup:'Setup',
+    btn_again:'Again', btn_enough:'Enough',
+    btn_done:'Done', btn_close:'Close',
+    setup_title:'Setup', lbl_easy:'Easy clues?', lbl_attempts:'Attempts',
+    lbl_pegs:'Pegs', lbl_sound:'Sound', lbl_cb:'Symbols (color-blind)',
+    yes:'YES', no:'NO', on:'ON', off:'OFF',
+    stats_title:'Statistics', stat_played:'Games played', stat_wins:'Wins', stat_losses:'Losses',
+    stat_quits:'Quits', stat_streak:'Current streak', stat_best:'Longest streak',
+    stat_avg:'Avg guesses (wins)',
+    clr:{1:'Green', 2:'Sakura', 3:'Blue', 4:'Violet', 5:'Cedar', 6:'Vanilla'},
+};
+
+function applyI18n() {
+    document.documentElement.lang = JA ? 'ja' : 'en';
+    document.title = JA ? 'コードブレーカー' : 'kaidoku';
+    el('title-h1').textContent = T.title;
+    el('subtitle').textContent = T.sub;
+    el('how').innerHTML =
+        '<span class="pip exact" style="display:inline-block;vertical-align:middle"></span> ' + T.how_exact + ' &nbsp; ' +
+        '<span class="pip color" style="display:inline-block;vertical-align:middle"></span> ' + T.how_color;
+    el('bquit').textContent   = T.btn_quit;
+    el('bundo').textContent   = T.btn_undo;
+    el('bsetup').textContent  = T.btn_setup;
+    el('bagain').textContent  = T.btn_again;
+    el('benough').textContent = T.btn_enough;
+    el('setup-title').textContent  = T.setup_title;
+    el('lbl-easy').textContent     = T.lbl_easy;
+    el('lbl-attempts').textContent = T.lbl_attempts;
+    el('lbl-pegs').textContent     = T.lbl_pegs;
+    el('lbl-sound').textContent    = T.lbl_sound;
+    el('lbl-cb').textContent       = T.lbl_cb;
+    el('setup-done').textContent   = T.btn_done;
+    el('stats-title').textContent  = T.stats_title;
+    el('stats-close').textContent  = T.btn_close;
+}
+
+/* ---- Peg color gradients ---- */
+const SP = 'radial-gradient(circle at 22% 22%,rgba(255,255,255,0.78) 0%,rgba(255,255,255,0.18) 15%,transparent 28%)';
+const CLR = {
+    1: {n:'Green',  s:'\u2605', y:'50%', g:SP+',radial-gradient(circle at 30% 30%,#7acc58,#4d9938 25%,#2d7020 50%,#1a5010 75%,#0c3008)'},
+    2: {n:'Sakura', s:'\u25B2', y:'46%', g:SP+',radial-gradient(circle at 30% 30%,#ffc0cc,#ee8899 25%,#cc6070 50%,#aa4055 75%,#882038)'},
+    3: {n:'Blue',   s:'\u25A0', y:'46%', g:SP+',radial-gradient(circle at 30% 30%,#66ddcc,#2baa99 25%,#1a8877 50%,#0e6655 75%,#044433)'},
+    4: {n:'Violet', s:'\u25C6', y:'46%', g:SP+',radial-gradient(circle at 30% 30%,#dd66ff,#bb33dd 25%,#9911bb 50%,#770899 75%,#550077)'},
+    5: {n:'Cedar',  s:'\u25CF', y:'46%', g:SP+',radial-gradient(circle at 30% 30%,#d86848,#bb3e20 25%,#962810 50%,#721808 75%,#4e0c00)'},
+    6: {n:'Vanilla',s:'\u2716', y:'50%', g:SP+',radial-gradient(circle at 30% 30%,#fdf6e3,#f0dca8 25%,#d4b870 50%,#b89848 75%,#8c7030)'}
+};
+
+/* ---- State ---- */
+let maxPegs = 4, maxGuess = 6, easy = false, snd = true, cbMode = false;
+let secret, G, A, row, col, active, won, quit, justPlaced, justEvaluated;
+
+/* ---- Stats (localStorage) ---- */
+let stats = {w:0,l:0,q:0,gp:0,tg:0,cr:0,lr:0};
+function loadStats() { try { let s=JSON.parse(localStorage.getItem('mindstats')); if(s) stats=s; } catch(e){} }
+function saveStats() { localStorage.setItem('mindstats', JSON.stringify(stats)); }
+
+/* ---- Audio ---- */
+let actx = null;
+function tone(f, dur, t0) {
+    if (!snd) return;
+    if (!actx) actx = new (window.AudioContext||window.webkitAudioContext)();
+    let o = actx.createOscillator(), g = actx.createGain();
+    o.connect(g); g.connect(actx.destination);
+    o.frequency.value = f; o.type = 'square'; g.gain.value = 0.08;
+    o.start(actx.currentTime + t0); o.stop(actx.currentTime + t0 + dur);
+}
+function sndWin() {
+    [[300,.15],[250,.07],[300,.15],[250,.07],[300,.15],[250,.07],
+     [200,.15],[225,.18],[175,.18],[150,.18]].reduce((t,x)=>{tone(x[0],x[1],t);return t+x[1];},0);
+}
+function sndLose() { tone(280,.4,0); tone(200,.25,.4); }
+function sndErr()  { tone(200,.08,0); }
+
+/* ---- Game logic ---- */
+function newGame() {
+    secret = []; G = []; A = [];
+    for (let i=0;i<maxPegs;i++) secret.push(Math.floor(Math.random()*6)+1);
+    for (let r=0;r<=maxGuess;r++) { G.push(Array(maxPegs).fill(0)); A.push(Array(maxPegs).fill(0)); }
+    row = 1; col = 0; active = true; won = false; quit = false; justEvaluated = null;
+    el('bquit').classList.remove('hid'); el('bundo').classList.remove('hid');
+    el('bsetup').classList.remove('hid'); el('bagain').classList.add('hid');
+    el('benough').classList.add('hid');
+    el('msg').style.color = ''; el('msg').textContent = T.msg_start;
+    buildBoard(); render();
+}
+
+function placePeg(c) {
+    if (!active || col >= maxPegs) return;
+    justEvaluated = null;
+    justPlaced = {r: row, c: col};
+    G[row][col] = c; col++;
+    if (col >= maxPegs) evalRow();
+    render();
+    justPlaced = null;
+}
+
+function doUndo() {
+    if (!active || col <= 0) return;
+    col--; G[row][col] = 0; render();
+}
+
+function doQuit() {
+    if (!active) return;
+    quit = true; endGame();
+}
+
+function evalRow() {
+    let sUsed = Array(maxPegs).fill(false), gUsed = Array(maxPegs).fill(false);
+    let exact = 0;
+    for (let i=0;i<maxPegs;i++) {
+        if (G[row][i] === secret[i]) { A[row][i]=2; sUsed[i]=true; gUsed[i]=true; exact++; }
+    }
+    for (let i=0;i<maxPegs;i++) {
+        if (!gUsed[i]) for (let j=0;j<maxPegs;j++) {
+            if (!sUsed[j] && G[row][i]===secret[j]) { A[row][i]=1; sUsed[j]=true; break; }
+        }
+    }
+    justEvaluated = row;
+    if (exact === maxPegs) { won = true; endGame(); }
+    else if (row >= maxGuess) { endGame(); }
+    else { row++; col = 0; }
+}
+
+function endGame() {
+    active = false;
+    if (won) { stats.w++; stats.cr++; if(stats.cr>stats.lr) stats.lr=stats.cr; stats.tg+=row; sndWin(); }
+    else if (quit) { stats.q++; stats.cr=0; sndErr(); }
+    else { stats.l++; stats.cr=0; sndLose(); }
+    stats.gp++; saveStats();
+    el('bquit').classList.add('hid'); el('bundo').classList.add('hid');
+    el('bsetup').classList.add('hid'); el('bagain').classList.remove('hid');
+    el('benough').classList.remove('hid');
+    el('msg').textContent = won ? T.msg_win : quit ? T.msg_quit : T.msg_lose;
+    el('msg').style.color = won ? '#7acc58' : quit ? '#e8d8b8' : '#cc2255';
+    render();
+}
+
+/* ---- Rendering ---- */
+function el(id) { return document.getElementById(id); }
+function mkSym(clr, cls) {
+    let s = document.createElement('span'); s.className = cls;
+    s.textContent = clr.s; s.style.top = clr.y; return s;
+}
+
+function buildBoard() {
+    // Palette
+    let pal = el('palette'); pal.innerHTML = '';
+    for (let c=1;c<=6;c++) {
+        let d = document.createElement('div'); d.className='pal-peg';
+        d.style.background = CLR[c].g; d.title = T.clr[c];
+        if (cbMode) d.appendChild(mkSym(CLR[c],'pal-sym'));
+        d.addEventListener('click', ()=>placePeg(c));
+        pal.appendChild(d);
+    }
+    // Guess rows
+    let rw = el('rows'); rw.innerHTML = '';
+    for (let r=1;r<=maxGuess;r++) {
+        let rv = document.createElement('div'); rv.className='brow'; rv.id='r'+r;
+        let lb = document.createElement('span'); lb.className='rlabel'; lb.textContent = JA ? KANJI[r] : r;
+        let pg = document.createElement('div'); pg.className='pegs'; pg.id='p'+r;
+        let pp = document.createElement('div'); pp.className='pips'; pp.id='i'+r;
+        pp.style.gridTemplateColumns = `repeat(${Math.ceil(maxPegs/2)},14px)`;
+        rv.appendChild(lb); rv.appendChild(pg); rv.appendChild(pp); rw.appendChild(rv);
+    }
+    // Answer row
+    let ar = el('answer-row'); ar.innerHTML = '';
+    let sp = document.createElement('span'); sp.className='rlabel'; sp.style.visibility='hidden';
+    let pg = document.createElement('div'); pg.className='pegs'; pg.id='ans-pegs';
+    ar.appendChild(sp); ar.appendChild(pg);
+}
+
+function render() {
+    // Answer row
+    let ap = el('ans-pegs'); ap.innerHTML = '';
+    for (let c=0;c<maxPegs;c++) {
+        let d = document.createElement('div');
+        if (!active) {
+            d.className='peg filled ans-peg revealed'; d.style.background=CLR[secret[c]].g;
+            if (cbMode) d.appendChild(mkSym(CLR[secret[c]],'peg-sym'));
+        } else { d.className='ans-peg'; d.textContent='?'; }
+        ap.appendChild(d);
+    }
+    // Guess rows
+    for (let r=1;r<=maxGuess;r++) {
+        let rv = el('r'+r);
+        rv.classList.toggle('active-row', r===row && active);
+        let pg = el('p'+r); pg.innerHTML = '';
+        for (let c=0;c<maxPegs;c++) {
+            let d = document.createElement('div');
+            if (G[r][c] > 0) {
+                d.className='peg filled'; d.style.background=CLR[G[r][c]].g;
+                if (justPlaced && justPlaced.r===r && justPlaced.c===c) d.classList.add('pop');
+                if (cbMode) d.appendChild(mkSym(CLR[G[r][c]],'peg-sym'));
+            } else if (r===row && c===col && active) { d.className='peg cur'; }
+            else { d.className='peg'; }
+            pg.appendChild(d);
+        }
+        let pp = el('i'+r); pp.innerHTML = '';
+        let isJustEval = (justEvaluated === r);
+        if (easy) {
+            for (let c=0;c<maxPegs;c++) {
+                let d = document.createElement('div');
+                d.className = 'pip' + (A[r][c]===2?' exact':A[r][c]===1?' color':'');
+                if (isJustEval) { d.classList.add('pipin'); d.style.animationDelay=(c*0.07)+'s'; }
+                pp.appendChild(d);
+            }
+        } else {
+            let ex=0, cm=0;
+            for (let c=0;c<maxPegs;c++) { if(A[r][c]===2) ex++; else if(A[r][c]===1) cm++; }
+            for (let c=0;c<maxPegs;c++) {
+                let d = document.createElement('div');
+                if (c<ex) d.className='pip exact';
+                else if (c<ex+cm) d.className='pip color';
+                else d.className='pip';
+                if (isJustEval) { d.classList.add('pipin'); d.style.animationDelay=(c*0.07)+'s'; }
+                pp.appendChild(d);
+            }
+        }
+    }
+}
+
+/* ---- Setup ---- */
+function openSetup() {
+    if (!active) return;
+    el('d-easy').textContent = easy ? T.yes : T.no;
+    el('d-guess').textContent = maxGuess;
+    el('d-pegs').textContent = maxPegs;
+    el('d-snd').textContent = snd ? T.on : T.off;
+    el('d-cb').textContent = cbMode ? T.on : T.off;
+    el('ov-setup').classList.add('on');
+}
+function closeSetup() { el('ov-setup').classList.remove('on'); newGame(); }
+function togEasy() { easy=!easy; el('d-easy').textContent=easy?T.yes:T.no; }
+function togSound(){ snd=!snd;   el('d-snd').textContent=snd?T.on:T.off; }
+function togCB(){ cbMode=!cbMode; el('d-cb').textContent=cbMode?T.on:T.off; }
+function chGuess(d){ maxGuess=Math.max(3,Math.min(15,maxGuess+d)); el('d-guess').textContent=maxGuess; }
+function chPegs(d) { maxPegs=Math.max(3,Math.min(6,maxPegs+d)); el('d-pegs').textContent=maxPegs; }
+
+/* ---- Stats ---- */
+function openStats() {
+    let b = el('st-body'); b.innerHTML = '';
+    let lines = [
+        [T.stat_played, stats.gp], [T.stat_wins, stats.w], [T.stat_losses, stats.l],
+        [T.stat_quits, stats.q], [T.stat_streak, stats.cr], [T.stat_best, stats.lr],
+        [T.stat_avg, stats.w ? (stats.tg/stats.w).toFixed(1) : '-']
+    ];
+    for (let [l,v] of lines) {
+        let d = document.createElement('div'); d.className='stline';
+        d.innerHTML = '<span style="color:#aaa">'+l+'</span><span style="color:#e8d8b8;font-weight:bold">'+v+'</span>';
+        b.appendChild(d);
+    }
+    el('ov-stats').classList.add('on');
+}
+function closeStats() { el('ov-stats').classList.remove('on'); }
+
+/* ---- Keyboard ---- */
+document.addEventListener('keydown', e => {
+    if (el('ov-setup').classList.contains('on')) { if(e.key==='Escape'||e.key==='Enter') closeSetup(); return; }
+    if (el('ov-stats').classList.contains('on')) { if(e.key==='Escape'||e.key==='Enter') closeStats(); return; }
+    if (e.key>='1' && e.key<='6' && active) placePeg(parseInt(e.key));
+    else if ((e.key==='Backspace'||e.key==='Delete') && active) { e.preventDefault(); doUndo(); }
+    else if (e.key==='q'||e.key==='Q') { if(active) doQuit(); }
+    else if (e.key==='s'||e.key==='S') { if(active) openSetup(); }
+    else if (e.key==='y'||e.key==='Y') { if(!active) newGame(); }
+    else if (e.key==='n'||e.key==='N') { if(!active) openStats(); }
+});
+
+/* ---- Right-click = undo ---- */
+document.addEventListener('contextmenu', e => { if(active){ e.preventDefault(); doUndo(); } });
+
+/* ---- Init ---- */
+loadStats();
+applyI18n();
+newGame();
+</script>
+</body>
+</html>
